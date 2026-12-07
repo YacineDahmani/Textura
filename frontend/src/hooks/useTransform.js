@@ -37,7 +37,7 @@ function toPascalCase(str) {
   return matches.map(word => word.charAt(0).toUpperCase() + word.substr(1).toLowerCase()).join('');
 }
 
-// Key sorting utility for JSON
+// Key sorting utility for JSON (immune to __proto__ prototype pollution)
 function sortJSONKeys(obj) {
   if (Array.isArray(obj)) {
     return obj.map(sortJSONKeys);
@@ -47,9 +47,50 @@ function sortJSONKeys(obj) {
       .reduce((result, key) => {
         result[key] = sortJSONKeys(obj[key]);
         return result;
-      }, {});
+      }, Object.create(null));
   }
   return obj;
+}
+
+// Validate URLs for Markdown links/images against an explicit scheme allowlist
+export function sanitizeMarkdownUrl(rawUrl, { allowMailto = false } = {}) {
+  if (typeof rawUrl !== 'string') return '#';
+  // Decode basic HTML entities introduced before URL extraction, strip control chars/whitespace
+  const decoded = rawUrl
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim();
+
+  if (!decoded) return '#';
+
+  // Allow relative paths and fragment anchors (reject protocol-relative //)
+  if (
+    decoded.startsWith('#') ||
+    (decoded.startsWith('/') && !decoded.startsWith('//')) ||
+    decoded.startsWith('./') ||
+    decoded.startsWith('../')
+  ) {
+    return decoded.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  const schemeMatch = decoded.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (!schemeMatch) {
+    return '#';
+  }
+  const scheme = schemeMatch[1].toLowerCase();
+  const allowedSchemes = allowMailto ? ['http', 'https', 'mailto'] : ['http', 'https'];
+  if (!allowedSchemes.includes(scheme)) {
+    return '#';
+  }
+
+  return decoded
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 // Helper for Markdown rendering
@@ -57,11 +98,13 @@ export function markdownToHtml(md) {
   if (!md) return "";
   let html = md;
 
-  // Escape HTML entities to prevent XSS (except for basic tags that we generate)
+  // Escape all HTML-significant characters to prevent tag & attribute breakout XSS
   html = html
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
   // 1. Headers
   html = html.replace(/^######\s+(.*)$/gm, "<h6>$1</h6>");
@@ -99,9 +142,18 @@ export function markdownToHtml(md) {
     return `<ul class="list-disc pl-6 my-2 flex flex-col gap-1">${match}</ul>`;
   });
 
-  // 8. Links and Images
-  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" class="max-w-full h-auto rounded border border-outline-variant/30 my-2" />');
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">$1</a>');
+  // 8. Links and Images (sanitized against javascript:/data: schemes & attribute breakout)
+  html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
+    const safeSrc = sanitizeMarkdownUrl(url, { allowMailto: false });
+    if (safeSrc === '#') {
+      return `<span class="text-text-faint italic">[blocked image]</span>`;
+    }
+    return `<img src="${safeSrc}" alt="${alt}" class="max-w-full h-auto rounded border border-outline-variant/30 my-2" />`;
+  });
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+    const safeHref = sanitizeMarkdownUrl(url, { allowMailto: true });
+    return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">${label}</a>`;
+  });
 
   // 9. Tables
   const lines = html.split('\n');
@@ -197,6 +249,11 @@ function formatXML(xmlString, indentString = "  ") {
     throw new Error(parserError.textContent);
   }
   
+  const escapeXmlText = (str) =>
+    str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escapeXmlAttr = (str) =>
+    escapeXmlText(str).replace(/"/g, '&quot;');
+
   function serializeNode(node, level = 0) {
     let indent = indentString.repeat(level);
     if (node.nodeType === Node.ELEMENT_NODE) {
@@ -212,7 +269,7 @@ function formatXML(xmlString, indentString = "  ") {
       let attrs = "";
       for (let i = 0; i < node.attributes.length; i++) {
         const attr = node.attributes[i];
-        attrs += ` ${attr.name}="${attr.value}"`;
+        attrs += ` ${attr.name}="${escapeXmlAttr(attr.value)}"`;
       }
       if (node.childNodes.length === 0) {
         return `${indent}<${node.nodeName}${attrs}/>\n`;
@@ -220,11 +277,11 @@ function formatXML(xmlString, indentString = "  ") {
       if (hasElementChildren) {
         return `${indent}<${node.nodeName}${attrs}>\n${childContent}${indent}</${node.nodeName}>\n`;
       } else {
-        return `${indent}<${node.nodeName}${attrs}>${node.textContent}</${node.nodeName}>\n`;
+        return `${indent}<${node.nodeName}${attrs}>${escapeXmlText(node.textContent)}</${node.nodeName}>\n`;
       }
     } else if (node.nodeType === Node.TEXT_NODE) {
       const text = node.nodeValue.trim();
-      return text ? text : "";
+      return text ? escapeXmlText(text) : "";
     } else if (node.nodeType === Node.COMMENT_NODE) {
       return `${indent}<!--${node.nodeValue}-->\n`;
     }
