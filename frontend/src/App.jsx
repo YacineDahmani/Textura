@@ -77,15 +77,16 @@ export default function App() {
     document.documentElement.classList.add(theme);
   }, [theme]);
 
-  // Record history on valid changes
+  // Record history on valid changes (skip sensitive password tool)
   useEffect(() => {
+    if (activeTool === 'password-generator') return;
     if (toolData?.input && toolData.input.trim() !== '') {
       const timer = setTimeout(() => {
         recordHistory(toolData.input);
       }, 1000); // 1s idle timeout before logging history entry
       return () => clearTimeout(timer);
     }
-  }, [toolData?.input, recordHistory]);
+  }, [activeTool, toolData?.input, recordHistory]);
 
   // Global Keyboard Shortcuts orchestrator
   useEffect(() => {

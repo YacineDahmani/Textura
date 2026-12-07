@@ -295,6 +295,7 @@ export const useToolStore = create((set, get) => ({
   }),
 
   addHistoryEntry: (toolId, text) => set((state) => {
+    if (toolId === 'password-generator') return {};
     if (!text || text.trim() === '') return {};
     const history = state.tools[toolId].history || [];
     // Avoid adjacent duplicates

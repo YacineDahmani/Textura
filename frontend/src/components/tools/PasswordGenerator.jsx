@@ -138,7 +138,13 @@ export default function PasswordGenerator() {
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
+    const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+    if (file.size > MAX_IMPORT_BYTES) {
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result;
@@ -172,13 +178,25 @@ export default function PasswordGenerator() {
 
     let finalPasswords = [];
     const qty = options.quantity || 1;
-    
+    // Rejection sampling bound to eliminate modulo bias
+    const maxUnbiased = Math.floor(0x100000000 / chars.length) * chars.length;
+    const randomBuf = new Uint32Array(Math.max(options.length * 2, 32));
+
+    const nextChar = () => {
+      while (true) {
+        window.crypto.getRandomValues(randomBuf);
+        for (let j = 0; j < randomBuf.length; j++) {
+          if (randomBuf[j] < maxUnbiased) {
+            return chars[randomBuf[j] % chars.length];
+          }
+        }
+      }
+    };
+
     for (let q = 0; q < qty; q++) {
       let pwd = '';
-      const array = new Uint32Array(options.length);
-      window.crypto.getRandomValues(array);
       for (let i = 0; i < options.length; i++) {
-        pwd += chars[array[i] % chars.length];
+        pwd += nextChar();
       }
       finalPasswords.push(pwd);
     }
