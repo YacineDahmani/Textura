@@ -66,3 +66,35 @@ def test_extract_text_unsupported():
     with pytest.raises(ValueError) as exc:
         ParserService.extract_text(b"\x00\x01\x02\x03\x04\xff", "image.png")
     assert "Unsupported or unreadable binary" in str(exc.value)
+
+
+def test_parse_docx_rejects_dtd_xxe():
+    docx_io = io.BytesIO()
+    with zipfile.ZipFile(docx_io, "w") as docx:
+        malicious_xml = (
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p></w:body></w:document>"
+        )
+        docx.writestr("word/document.xml", malicious_xml)
+
+    with pytest.raises(ValueError) as exc:
+        ParserService.parse_docx(docx_io.getvalue())
+    assert "forbidden XML DTD/ENTITY" in str(exc.value)
+
+
+def test_parse_docx_rejects_zip_bomb():
+    docx_io = io.BytesIO()
+    with zipfile.ZipFile(docx_io, "w", compression=zipfile.ZIP_DEFLATED) as docx:
+        # Highly compressible >20MB XML payload (compresses to ~20KB)
+        payload = (
+            '<?xml version="1.0"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>" + ("A" * (21 * 1024 * 1024)) + "</w:t></w:r></w:p></w:body></w:document>"
+        )
+        docx.writestr("word/document.xml", payload)
+
+    with pytest.raises(ValueError) as exc:
+        ParserService.parse_docx(docx_io.getvalue())
+    assert "maximum safe uncompressed size" in str(exc.value)

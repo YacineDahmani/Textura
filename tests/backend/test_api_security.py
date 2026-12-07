@@ -81,3 +81,71 @@ def test_rate_limiting():
             break
             
     assert limit_hit, "Rate limiting did not trigger a 429 after 40 rapid requests"
+
+
+def test_security_headers_present():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("x-frame-options") == "DENY"
+    assert response.headers.get("referrer-policy") == "no-referrer"
+    assert "default-src 'none'" in response.headers.get("content-security-policy", "")
+
+
+def test_cors_wildcard_rejected():
+    from main import _parse_allowed_origins
+
+    assert _parse_allowed_origins("*") == ["http://localhost:5173"]
+    assert _parse_allowed_origins("*, https://app.example.com/") == ["https://app.example.com"]
+
+
+def test_regex_redos_rejected():
+    limiter.reset()
+    payload = {
+        "input": "a" * 35 + "!",
+        "options": {"pattern": "(a+)+$", "mode": "test"},
+    }
+    response = client.post("/api/text/regex", json=payload)
+    assert response.status_code == 400
+    assert "ReDoS" in response.json().get("detail", "")
+
+
+def test_regex_invalid_options_rejected():
+    limiter.reset()
+    response = client.post(
+        "/api/text/regex",
+        json={"input": "hello", "options": {"pattern": 123, "mode": "test"}},
+    )
+    assert response.status_code == 400
+
+    response_mode = client.post(
+        "/api/text/regex",
+        json={"input": "hello", "options": {"pattern": "h", "mode": "exec"}},
+    )
+    assert response_mode.status_code == 400
+
+
+def test_base64_invalid_options_rejected():
+    limiter.reset()
+    response = client.post(
+        "/api/encode/base64",
+        json={"input": "hello", "options": {"mode": "invalid", "urlSafe": False}},
+    )
+    assert response.status_code == 400
+
+
+def test_parser_oversized_upload_and_path_traversal_filename():
+    limiter.reset()
+    oversized = b"x" * (5 * 1024 * 1024 + 1)
+    response = client.post(
+        "/api/parser/parse-file",
+        files={"file": ("big.txt", oversized, "text/plain")},
+    )
+    assert response.status_code == 413
+
+    response_ok = client.post(
+        "/api/parser/parse-file",
+        files={"file": ("../../etc/passwd.txt", b"safe text", "text/plain")},
+    )
+    assert response_ok.status_code == 200
+    assert response_ok.json()["filename"] == "passwd.txt"
