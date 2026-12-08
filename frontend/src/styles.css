@@ -2,6 +2,7 @@
 
 @theme {
   --color-bg-base: #141311;
+  --color-surface: #141311;
   --color-surface-container: #1c1b19;
   --color-surface-container-low: #171614;
   --color-surface-container-high: #211f1d;
@@ -9,31 +10,34 @@
   --color-surface-container-lowest: #0f0e0c;
   --color-surface-bright: #3b3936;
   --color-surface-variant: #363432;
-  
+
   --color-primary: #8ad2de;
   --color-on-primary: #00363d;
   --color-primary-container: #529ba6;
   --color-on-primary-container: #002f35;
-  
+
   --color-text-base: #e6e2de;
-  --color-text-muted: #8e8d8a;
-  --color-text-faint: #4d4c4a;
-  
+  --color-text-muted: #a6a39e;
+  --color-text-faint: #84817c;
+
   --color-outline-variant: #3f484a;
   --color-border-low: oklch(100% 0 0 / 0.08);
   --color-border-med: oklch(100% 0 0 / 0.10);
-  
+
   --color-success-green: #22c55e;
   --color-error-red: #ef4444;
-  
+
   --font-sans: 'Satoshi', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-  
-  --animate-pulse-subtle: pulse-subtle 2s infinite ease-in-out;
+
+  --animate-scale-up: scale-up 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  --animate-fade-in: fade-in 150ms ease-out forwards;
+  --animate-slide-in-right: slide-in-right 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .light {
   --color-bg-base: #faf8f5;
+  --color-surface: #faf8f5;
   --color-surface-container: #eeebe6;
   --color-surface-container-low: #f4f2ee;
   --color-surface-container-high: #e5e2db;
@@ -41,33 +45,68 @@
   --color-surface-container-lowest: #ffffff;
   --color-surface-bright: #cfcabc;
   --color-surface-variant: #e4dfd4;
-  
+
   --color-primary: #127282;
   --color-on-primary: #ffffff;
   --color-primary-container: #d2ecf0;
   --color-on-primary-container: #06414a;
-  
+
   --color-text-base: #1f1d1a;
-  --color-text-muted: #6b6964;
-  --color-text-faint: #9c9993;
-  
+  --color-text-muted: #595752;
+  --color-text-faint: #696660;
+
   --color-outline-variant: #d5d1c7;
   --color-border-low: rgba(0, 0, 0, 0.05);
   --color-border-med: rgba(0, 0, 0, 0.10);
-  
-  --color-success-green: #16a34a;
+
+  --color-success-green: #15803d;
   --color-error-red: #dc2626;
-  
+
   --color-backdrop: rgba(238, 235, 230, 0.8);
 }
 
-
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+@keyframes scale-up {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-/* Custom Scrollbars */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -84,7 +123,6 @@
   background: var(--color-primary);
 }
 
-/* Reset and Layout Rules */
 html,
 body,
 #root {
@@ -103,7 +141,6 @@ textarea {
   background: transparent;
 }
 
-/* Helper to hide scrollbar visual elements but retain scrolling functionality */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
@@ -112,37 +149,19 @@ textarea {
   scrollbar-width: none;
 }
 
-/* Glass and Tonal overlays */
 .modal-backdrop {
   background-color: var(--color-backdrop, rgba(15, 14, 12, 0.75));
   backdrop-filter: blur(4px);
 }
 
-/* Line number columns */
 .line-numbers-gutter {
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
 
-/* Micro-animations */
-.transition-sidebar {
-  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease;
-}
-
-.action-chip-active {
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.action-chip-inactive {
-  background-color: var(--color-surface-container-high);
-  color: var(--color-text-muted);
-}
-
-/* Premium Markdown Preview Styles */
 .markdown-preview {
   color: var(--color-text-base);
-  max-width: 100%;
+  max-width: 68ch;
   min-height: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -165,7 +184,9 @@ textarea {
 .markdown-preview h1 {
   font-size: 1.85rem;
   font-weight: 800;
-  margin-top: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin-top: 1.5rem;
   margin-bottom: 1rem;
   color: var(--color-primary);
   border-bottom: 1px solid rgba(128, 128, 128, 0.15);
@@ -174,6 +195,8 @@ textarea {
 .markdown-preview h2 {
   font-size: 1.45rem;
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
   color: var(--color-text-base);
@@ -196,7 +219,7 @@ textarea {
 }
 .markdown-preview p {
   margin-bottom: 1rem;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 .markdown-preview blockquote {
   border-left: 3px solid var(--color-primary);
@@ -221,4 +244,3 @@ textarea {
 .markdown-preview em {
   font-style: italic;
 }
-
