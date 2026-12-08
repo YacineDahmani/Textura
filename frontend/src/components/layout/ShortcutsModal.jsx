@@ -19,7 +19,6 @@ export function ShortcutsModal() {
   const isOpen = useToolStore((state) => state.shortcutsModalOpen);
   const setOpen = useToolStore((state) => state.setShortcutsModalOpen);
 
-  // Handle Esc key to close
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
@@ -32,30 +31,36 @@ export function ShortcutsModal() {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center modal-backdrop select-none">
-      <div 
-        className="w-[440px] bg-surface-container border border-outline-variant/60 rounded shadow-2xl overflow-hidden animate-scale-up"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Keyboard shortcuts"
+      onClick={() => setOpen(false)}
+      className="fixed inset-0 z-[100] flex items-center justify-center px-4 modal-backdrop select-none"
+    >
+      <div
+        className="w-full max-w-[440px] bg-surface-container border border-outline-variant/60 rounded shadow-2xl overflow-hidden animate-scale-up"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="h-10 px-4 border-b border-outline-variant/60 flex items-center justify-between bg-surface-container-low">
           <span className="text-[11px] font-bold tracking-widest text-primary uppercase font-sans">
             Keyboard Shortcuts
           </span>
-          <button 
+          <button
+            type="button"
             onClick={() => setOpen(false)}
-            className="p-1 text-text-muted hover:text-primary transition-colors cursor-pointer rounded outline-none"
+            aria-label="Close shortcuts modal"
+            className="p-1.5 text-text-muted hover:text-primary transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <X size={14} />
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-4 flex flex-col gap-2 bg-surface-container">
           <div className="flex flex-col gap-1 max-h-[360px] overflow-y-auto">
-            {shortcuts.map((s, idx) => (
-              <div 
-                key={idx} 
+            {shortcuts.map((s) => (
+              <div
+                key={s.key}
                 className="flex items-center justify-between border-b border-outline-variant/10 py-2 last:border-b-0"
               >
                 <span className="text-[12px] text-text-muted">{s.desc}</span>
@@ -67,10 +72,9 @@ export function ShortcutsModal() {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="h-8 px-4 bg-surface-container-low border-t border-outline-variant/20 flex items-center justify-center">
           <span className="text-[9px] font-mono text-text-faint">
-            Press ESC to exit
+            Press ESC or click outside to close
           </span>
         </div>
       </div>
