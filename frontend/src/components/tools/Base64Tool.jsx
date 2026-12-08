@@ -1,6 +1,8 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
 import { useToolStore } from '../../store/useToolStore';
 import { useTransform } from '../../hooks/useTransform';
+import { api } from '../../lib/api';
 import { WorkspaceLayout } from '../layout/WorkspaceLayout';
 import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
@@ -8,7 +10,6 @@ import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
 
 export default function Base64Tool() {
-  // Execute transformation orchestration hook
   useTransform();
 
   const toolData = useToolStore((state) => state.tools['base64']);
@@ -16,8 +17,16 @@ export default function Base64Tool() {
   const setToolOption = useToolStore((state) => state.setToolOption);
   const toggleToolOption = useToolStore((state) => state.toggleToolOption);
   const clearToolInput = useToolStore((state) => state.clearToolInput);
-
   const backendOnline = useToolStore((state) => state.backendOnline);
+  const setBackendOnline = useToolStore((state) => state.setBackendOnline);
+  const remoteStatus = useToolStore((state) => state.remoteStatus);
+  const triggerTransform = useToolStore((state) => state.triggerTransform);
+
+  const handleRetry = async () => {
+    const online = await api.checkHealth();
+    setBackendOnline(online);
+    if (online) triggerTransform();
+  };
   const mode = toolData?.options?.mode || 'encode';
   const urlSafe = !!toolData?.options?.urlSafe;
 
@@ -60,9 +69,18 @@ export default function Base64Tool() {
         </div>
         <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
           {!backendOnline && (
-            <div className="bg-error-red/10 border-b border-error-red/20 text-error-red text-[11px] font-medium px-4 py-2 flex items-center gap-2 select-none shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-error-red animate-pulse" />
-              <span>FastAPI Backend Offline: Base64 operations are currently unavailable.</span>
+            <div role="alert" className="bg-error-red/10 border-b border-error-red/20 text-error-red text-[11px] font-medium px-4 py-2 flex items-center justify-between gap-2 select-none shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-error-red" aria-hidden="true" />
+                <span>Backend API offline. Base64 transforms are unavailable.</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="px-2 py-0.5 rounded border border-error-red/40 hover:bg-error-red/15 text-[10px] font-bold uppercase tracking-wider cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-red"
+              >
+                Retry
+              </button>
             </div>
           )}
           <TextArea
@@ -76,7 +94,15 @@ export default function Base64Tool() {
       {/* Right Output Pane */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden bg-surface">
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
-          <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Output</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Output</span>
+            {remoteStatus === 'loading' && (
+              <span className="flex items-center gap-1 text-[10px] font-mono text-primary">
+                <Loader2 size={11} className="animate-spin" aria-hidden="true" />
+                Processing...
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <ExportButton text={toolData?.output || ''} toolId="base64" />
             <CopyButton text={toolData?.output || ''} />

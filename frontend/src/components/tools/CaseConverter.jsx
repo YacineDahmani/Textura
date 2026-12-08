@@ -21,7 +21,6 @@ const caseOptions = [
 import { useLanguageProfile } from '../../hooks/useLanguageProfile';
 
 export default function CaseConverter() {
-  // Execute transformation orchestration hook
   useTransform();
 
   const toolData = useToolStore((state) => state.tools['case-converter']);
@@ -42,14 +41,14 @@ export default function CaseConverter() {
     if (selectedLang === 'arabic') {
       return (
         <span className="text-[11px] font-bold text-text-muted italic flex items-center gap-1.5 font-mono">
-          🇸🇦 Note: Arabic is a unicase script (letter casing transformations do not apply).
+          Note: Arabic is a unicase script (letter casing transformations do not apply).
         </span>
       );
     }
     if (selectedLang === 'chinese') {
       return (
         <span className="text-[11px] font-bold text-text-muted italic flex items-center gap-1.5 font-mono">
-          🇨🇳 Note: Chinese characters are unicase (letter casing transformations do not apply).
+          Note: Chinese characters are unicase (letter casing transformations do not apply).
         </span>
       );
     }
@@ -75,14 +74,15 @@ export default function CaseConverter() {
             <div className="flex items-center gap-1.5 font-mono">
               <span className="text-[9px] font-bold text-text-muted uppercase">Language Profile:</span>
               <select
+                aria-label="Language profile"
                 value={selectedLang}
                 onChange={(e) => handleLanguageChange(e.target.value)}
-                className="bg-surface-container-high text-text-base border border-outline-variant/30 rounded px-1.5 py-0.5 text-[10px] font-bold outline-none cursor-pointer hover:border-primary transition-colors uppercase tracking-wider select-none"
+                className="bg-surface-container-high text-text-base border border-outline-variant/40 rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer hover:border-primary transition-colors uppercase tracking-wider select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <option value="general">🇬🇧 General</option>
-                <option value="arabic">🇸🇦 Arabic</option>
-                <option value="chinese">🇨🇳 Chinese</option>
-                <option value="latin">🇪🇺 Accented</option>
+                <option value="general">General</option>
+                <option value="arabic">Arabic (RTL)</option>
+                <option value="chinese">Chinese</option>
+                <option value="latin">Accented Latin</option>
               </select>
             </div>
             

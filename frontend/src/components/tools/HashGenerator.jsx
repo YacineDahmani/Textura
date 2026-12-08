@@ -1,6 +1,8 @@
 import React from 'react';
+import { Loader2 } from 'lucide-react';
 import { useToolStore } from '../../store/useToolStore';
 import { useTransform } from '../../hooks/useTransform';
+import { api } from '../../lib/api';
 import { WorkspaceLayout } from '../layout/WorkspaceLayout';
 import { TextArea } from '../ui/TextArea';
 import { CopyButton } from '../ui/CopyButton';
@@ -8,15 +10,24 @@ import { Badge } from '../ui/Badge';
 import { ExportButton } from '../ui/ExportButton';
 
 export default function HashGenerator() {
-  // Execute transformation orchestration hook
   useTransform();
 
   const toolData = useToolStore((state) => state.tools['hash-generator']);
   const updateToolInput = useToolStore((state) => state.updateToolInput);
   const clearToolInput = useToolStore((state) => state.clearToolInput);
+  const backendOnline = useToolStore((state) => state.backendOnline);
+  const setBackendOnline = useToolStore((state) => state.setBackendOnline);
+  const remoteStatus = useToolStore((state) => state.remoteStatus);
+  const triggerTransform = useToolStore((state) => state.triggerTransform);
+
+  const handleRetry = async () => {
+    const online = await api.checkHealth();
+    setBackendOnline(online);
+    if (online) triggerTransform();
+  };
 
   let hashes = { md5: '', sha1: '', sha256: '', sha512: '' };
-  
+
   if (toolData?.output && !toolData.output.startsWith('Remote Error')) {
     try {
       hashes = JSON.parse(toolData.output);
@@ -24,8 +35,6 @@ export default function HashGenerator() {
       // safe fallback
     }
   }
-
-  const backendOnline = useToolStore((state) => state.backendOnline);
 
   const hashList = [
     { label: 'MD5', value: hashes.md5 },
@@ -49,9 +58,18 @@ export default function HashGenerator() {
         </div>
         <div className="flex-1 h-full min-h-0 overflow-hidden flex flex-col">
           {!backendOnline && (
-            <div className="bg-error-red/10 border-b border-error-red/20 text-error-red text-[11px] font-medium px-4 py-2 flex items-center gap-2 select-none shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-error-red animate-pulse" />
-              <span>FastAPI Backend Offline: Hash generation is currently unavailable.</span>
+            <div role="alert" className="bg-error-red/10 border-b border-error-red/20 text-error-red text-[11px] font-medium px-4 py-2 flex items-center justify-between gap-2 select-none shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-error-red" aria-hidden="true" />
+                <span>Backend API offline. Hash generation is unavailable.</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="px-2 py-0.5 rounded border border-error-red/40 hover:bg-error-red/15 text-[10px] font-bold uppercase tracking-wider cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error-red"
+              >
+                Retry
+              </button>
             </div>
           )}
           <TextArea
@@ -65,7 +83,15 @@ export default function HashGenerator() {
       {/* Right Output Pane: Custom List */}
       <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden bg-surface">
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
-          <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Digests List</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Digests</span>
+            {remoteStatus === 'loading' && (
+              <span className="flex items-center gap-1 text-[10px] font-mono text-primary">
+                <Loader2 size={11} className="animate-spin" aria-hidden="true" />
+                Hashing...
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <ExportButton text={toolData?.output || ''} toolId="hash-generator" />
             <span className="text-[9px] font-mono text-text-faint select-none">Generated Simultaneously</span>

@@ -8,7 +8,6 @@ import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
 
 export default function MarkdownTool() {
-  // Orchestrate transformations
   useTransform();
 
   const toolData = useToolStore((state) => state.tools['markdown-tool']);
@@ -65,7 +64,7 @@ export default function MarkdownTool() {
             {mode === 'preview' ? 'Live HTML Preview' : 'Raw HTML Output'}
           </span>
           <div className="flex items-center gap-1.5">
-            <ExportButton text={toolData?.output || ''} toolId="markdown-tool" />
+            <ExportButton text={toolData?.output || ''} toolId="markdown-tool" mode={mode} />
             <CopyButton text={toolData?.output || ''} />
           </div>
         </div>
@@ -74,7 +73,7 @@ export default function MarkdownTool() {
             <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden bg-surface-container-lowest text-text-base">
               <div className="absolute inset-0 overflow-y-auto overflow-x-hidden p-6 select-text">
                 <div
-                  className="markdown-preview prose prose-invert max-w-none text-sm leading-relaxed break-words"
+                  className="markdown-preview text-sm leading-relaxed break-words"
                   dangerouslySetInnerHTML={{ __html: toolData?.output || '' }}
                 />
               </div>

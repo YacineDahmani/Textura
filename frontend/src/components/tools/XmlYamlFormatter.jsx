@@ -8,7 +8,6 @@ import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
 
 export default function XmlYamlFormatter() {
-  // Execute transformation orchestration hook
   useTransform();
 
   const toolData = useToolStore((state) => state.tools['xml-yaml-formatter']);
@@ -122,7 +121,7 @@ export default function XmlYamlFormatter() {
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
           <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase font-mono">Formatted Output</span>
           <div className="flex items-center gap-1.5">
-            <ExportButton text={validationError ? '' : toolData?.output || ''} toolId="xml-yaml-formatter" />
+            <ExportButton text={validationError ? '' : toolData?.output || ''} toolId="xml-yaml-formatter" mode={mode} />
             <CopyButton text={validationError ? '' : toolData?.output || ''} />
           </div>
         </div>

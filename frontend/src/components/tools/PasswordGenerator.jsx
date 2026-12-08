@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useToolStore } from '../../store/useToolStore';
 import { useTransform } from '../../hooks/useTransform';
+import { analyzePasswordStrength } from '../../lib/passwordStrength';
 import { WorkspaceLayout } from '../layout/WorkspaceLayout';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
@@ -150,6 +151,7 @@ export default function PasswordGenerator() {
       const text = event.target?.result;
       if (typeof text === 'string') {
         const parsedText = parseImportedContent(file.name, text);
+        isCustomInputRef.current = true;
         updateToolInput('password-generator', parsedText);
       }
     };
@@ -157,26 +159,28 @@ export default function PasswordGenerator() {
     e.target.value = ''; // Reset
   };
 
-  // Helper to generate a new password based on options
+  const isCustomInputRef = useRef(false);
+
   const handleGenerate = useCallback(() => {
-    const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
-    const uppercaseChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const numberChars = '0123456789';
-    const symbolChars = '!@#$%^&*()_+-=[]{}|;:,.<>?';
-    
-    // Character pool filters
     let chars = '';
-    if (options.lowercase) chars += lowercaseChars;
-    if (options.uppercase) chars += uppercaseChars;
-    if (options.numbers) chars += numberChars;
-    if (options.symbols) chars += symbolChars;
+    if (options.lowercase) chars += 'abcdefghijklmnopqrstuvwxyz';
+    if (options.uppercase) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    if (options.numbers) chars += '0123456789';
+    if (options.symbols) chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+    if (options.excludeSimilar) {
+      chars = chars.replace(/[il1Lo0O]/g, '');
+    }
+    if (options.excludeAmbiguous) {
+      chars = chars.replace(/[{}[\]()/'"`~,;:.<>\\]/g, '');
+    }
 
     if (!chars) {
       updateToolInput('password-generator', 'Select at least one character set.');
       return;
     }
 
-    let finalPasswords = [];
+    const finalPasswords = [];
     const qty = options.quantity || 1;
     // Rejection sampling bound to eliminate modulo bias
     const maxUnbiased = Math.floor(0x100000000 / chars.length) * chars.length;
@@ -201,18 +205,20 @@ export default function PasswordGenerator() {
       finalPasswords.push(pwd);
     }
 
+    isCustomInputRef.current = false;
     updateToolInput('password-generator', finalPasswords.join('\n'));
   }, [
     options.lowercase,
     options.uppercase,
     options.numbers,
     options.symbols,
+    options.excludeSimilar,
+    options.excludeAmbiguous,
     options.quantity,
     options.length,
     updateToolInput,
   ]);
 
-  // Generate a password on initial mount if empty, or automatically regenerate when options change
   const isFirstMount = useRef(true);
   useEffect(() => {
     if (isFirstMount.current) {
@@ -220,136 +226,56 @@ export default function PasswordGenerator() {
       if (!toolData?.input) {
         handleGenerate();
       }
-    } else {
+    } else if (!isCustomInputRef.current) {
       handleGenerate();
     }
   }, [handleGenerate]);
 
-  // Parse Diagnostics out of Output to show visually
   const passwordInput = toolData?.input || '';
-  
-  // Calculate character pool and entropy natively for real-time visualization
-  const hasLower = /[a-z]/.test(passwordInput);
-  const hasUpper = /[A-Z]/.test(passwordInput);
-  const hasNumber = /[0-9]/.test(passwordInput);
-  const hasSymbol = /[^a-zA-Z0-9]/.test(passwordInput);
-  const isLongEnough = passwordInput.length >= 12;
-  const hasRepetitive = /(.)\1\1/.test(passwordInput) || /123|abc|qwerty/i.test(passwordInput);
+  const singleAnalysis = analyzePasswordStrength(passwordInput);
+  const {
+    hasLower,
+    hasUpper,
+    hasNumber,
+    hasSymbol,
+    isLongEnough,
+    hasRepetitive,
+    poolSize,
+    entropy,
+  } = singleAnalysis;
 
-  let poolSize = 0;
-  if (hasLower) poolSize += 26;
-  if (hasUpper) poolSize += 26;
-  if (hasNumber) poolSize += 10;
-  if (hasSymbol) poolSize += 32;
-  if (poolSize === 0) poolSize = 1;
-  
-  const entropy = passwordInput ? passwordInput.length * Math.log2(poolSize) : 0;
-  
-  let score = 0;
-  if (passwordInput) {
-    if (isLongEnough) score += 1;
-    if (hasLower && hasUpper) score += 1;
-    if (hasNumber) score += 1;
-    if (hasSymbol) score += 1;
-    if (hasRepetitive && score > 0) score -= 1;
-  }
-
-  // Visual classes for strength meter
-  const getStrengthMeta = () => {
-    if (!passwordInput) return { label: 'Enter/Generate Password', color: 'bg-outline-variant/30', width: 'w-0', text: 'text-text-faint' };
-    if (entropy >= 80 && score >= 3) {
-      return { label: 'Extremely Secure', color: 'bg-success-green shadow-[0_0_8px_rgba(34,197,94,0.4)]', width: 'w-full', text: 'text-success-green' };
-    }
-    if (entropy >= 60 && score >= 2) {
-      return { label: 'Strong', color: 'bg-primary shadow-[0_0_8px_rgba(138,210,222,0.4)]', width: 'w-3/4', text: 'text-primary' };
-    }
-    if (entropy >= 40) {
-      return { label: 'Weak / Medium', color: 'bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.4)]', width: 'w-1/2', text: 'text-yellow-500' };
-    }
-    return { label: 'Very Weak', color: 'bg-error-red shadow-[0_0_8px_rgba(239,68,68,0.4)]', width: 'w-1/4', text: 'text-error-red' };
-  };
-
-  const strength = getStrengthMeta();
+  const strength = passwordInput
+    ? {
+        label: singleAnalysis.label,
+        color: singleAnalysis.color,
+        width: singleAnalysis.width,
+        text: singleAnalysis.textColor,
+      }
+    : {
+        label: 'Enter or Generate Password',
+        color: 'bg-outline-variant/30',
+        width: 'w-0',
+        text: 'text-text-faint',
+      };
 
   const passwords = passwordInput
     .split('\n')
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
-  
+
   const isBulkMode = passwords.length > 1;
 
-  // Reset pagination on input change
   useEffect(() => {
     setCurrentPage(1);
     setRevealedIndices({});
     setRevealAll(false);
   }, [passwordInput]);
 
-  // Run bulk diagnostics if in bulk mode
   const bulkData = isBulkMode
-    ? passwords.map((pwd) => {
-        const hasLower = /[a-z]/.test(pwd);
-        const hasUpper = /[A-Z]/.test(pwd);
-        const hasNumber = /[0-9]/.test(pwd);
-        const hasSymbol = /[^a-zA-Z0-9]/.test(pwd);
-        const isLongEnough = pwd.length >= 12;
-        const hasRepetitive = /(.)\1\1/.test(pwd) || /123|abc|qwerty/i.test(pwd);
-
-        let poolSize = 0;
-        if (hasLower) poolSize += 26;
-        if (hasUpper) poolSize += 26;
-        if (hasNumber) poolSize += 10;
-        if (hasSymbol) poolSize += 32;
-        if (poolSize === 0) poolSize = 1;
-        
-        const entropy = pwd.length * Math.log2(poolSize);
-        
-        let score = 0;
-        if (isLongEnough) score += 1;
-        if (hasLower && hasUpper) score += 1;
-        if (hasNumber) score += 1;
-        if (hasSymbol) score += 1;
-        if (hasRepetitive && score > 0) score -= 1;
-
-        let label = 'Very Weak';
-        let color = 'bg-error-red';
-        let textColor = 'text-error-red';
-        let textBg = 'bg-error-red/10 border-error-red/20';
-
-        if (entropy >= 80 && score >= 3) {
-          label = 'Extremely Secure';
-          color = 'bg-success-green';
-          textColor = 'text-success-green';
-          textBg = 'bg-success-green/10 border-success-green/20';
-        } else if (entropy >= 60 && score >= 2) {
-          label = 'Strong';
-          color = 'bg-primary';
-          textColor = 'text-primary';
-          textBg = 'bg-primary/10 border-primary/20';
-        } else if (entropy >= 40) {
-          label = 'Weak / Medium';
-          color = 'bg-yellow-500';
-          textColor = 'text-yellow-500';
-          textBg = 'bg-yellow-500/10 border-yellow-500/20';
-        }
-
-        return {
-          password: pwd,
-          entropy,
-          poolSize,
-          score,
-          label,
-          color,
-          textColor,
-          textBg,
-          hasLower,
-          hasUpper,
-          hasNumber,
-          hasSymbol,
-          isLongEnough,
-          hasRepetitive
-        };
-      })
+    ? passwords.map((pwd) => ({
+        password: pwd,
+        ...analyzePasswordStrength(pwd),
+      }))
     : [];
 
   const totalScanned = bulkData.length;
@@ -518,14 +444,15 @@ export default function PasswordGenerator() {
                   return (
                     <div key={globalIdx} className="p-3 flex items-center justify-between gap-4 hover:bg-surface-container-low/20 transition-colors">
                       <div className="flex flex-col gap-1 min-w-0">
-                        {/* Password display (masked or unmasked) */}
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-text-base select-all truncate max-w-[140px] sm:max-w-[200px]" style={{ WebkitTextSecurity: isRevealed ? 'none' : 'disc' }}>
-                            {item.password}
+                          <span className="font-mono text-xs text-text-base select-all truncate max-w-[140px] sm:max-w-[200px]">
+                            {isRevealed ? item.password : '•'.repeat(Math.min(item.password.length, 20))}
                           </span>
                           <button
+                            type="button"
                             onClick={() => toggleReveal(globalIdx)}
-                            className="text-text-faint hover:text-primary transition-colors cursor-pointer"
+                            className="text-text-faint hover:text-primary transition-colors cursor-pointer rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            aria-label={isRevealed ? 'Hide password' : 'Show password'}
                             title={isRevealed ? 'Hide Password' : 'Show Password'}
                           >
                             {isRevealed ? <EyeOff size={11} /> : <Eye size={11} />}
@@ -668,13 +595,33 @@ export default function PasswordGenerator() {
               </label>
 
               <label className="flex items-center gap-2.5 cursor-pointer group text-text-base select-none">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={!!options.symbols}
                   onChange={() => toggleToolOption('password-generator', 'symbols')}
                   className="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4 bg-surface-container"
                 />
                 <span className="group-hover:text-primary transition-colors">Symbols [!@#...]</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 cursor-pointer group text-text-base select-none">
+                <input
+                  type="checkbox"
+                  checked={!!options.excludeSimilar}
+                  onChange={() => toggleToolOption('password-generator', 'excludeSimilar')}
+                  className="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4 bg-surface-container"
+                />
+                <span className="group-hover:text-primary transition-colors">Exclude Similar (i, l, 1, O, 0)</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 cursor-pointer group text-text-base select-none">
+                <input
+                  type="checkbox"
+                  checked={!!options.excludeAmbiguous}
+                  onChange={() => toggleToolOption('password-generator', 'excludeAmbiguous')}
+                  className="rounded border-outline-variant text-primary focus:ring-primary w-4 h-4 bg-surface-container"
+                />
+                <span className="group-hover:text-primary transition-colors">Exclude Ambiguous ({'{}[]()'})</span>
               </label>
             </div>
 
@@ -714,10 +661,11 @@ export default function PasswordGenerator() {
             </div>
 
               <button
+                type="button"
                 onClick={handleGenerate}
-                className="mt-2 w-full py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer select-none"
+                className="mt-2 w-full py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
               >
-                <RefreshCw size={13} className="animate-spin-slow" /> Generate Secure Password
+                <RefreshCw size={13} aria-hidden="true" /> Generate Password
               </button>
             </div>
 
@@ -740,7 +688,10 @@ export default function PasswordGenerator() {
               <div className="relative flex-1 min-h-[180px] overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
                 <textarea
                   value={passwordInput}
-                  onChange={(e) => updateToolInput('password-generator', e.target.value)}
+                  onChange={(e) => {
+                    isCustomInputRef.current = true;
+                    updateToolInput('password-generator', e.target.value);
+                  }}
                   placeholder="Or type a custom password to evaluate..."
                   className="absolute inset-0 h-full w-full p-4 font-mono text-sm leading-relaxed text-text-base focus:border-primary/50 transition-colors select-text resize-none outline-none overflow-y-auto overflow-x-auto bg-transparent"
                 />
