@@ -75,7 +75,12 @@ def _has_nested_quantifier(pattern: str) -> bool:
 class TextService:
     @staticmethod
     def test_regex(
-        text: str, pattern: str, replace_pattern: str, flags_str: str, mode: str
+        text: str,
+        pattern: str,
+        replace_pattern: str,
+        flags_str: str,
+        mode: str,
+        global_match: bool = True,
     ) -> Dict[str, Any]:
         if len(pattern) > MAX_PATTERN_LENGTH:
             raise ValueError(f"Regex pattern exceeds maximum length of {MAX_PATTERN_LENGTH} characters.")
@@ -97,7 +102,8 @@ class TextService:
 
         if mode == "replace":
             try:
-                replaced = regex.sub(replace_pattern, text, count=MAX_REGEX_MATCHES)
+                sub_count = MAX_REGEX_MATCHES if global_match else 1
+                replaced = regex.sub(replace_pattern, text, count=sub_count)
                 if len(replaced) > MAX_REPLACE_OUTPUT_LENGTH:
                     raise ValueError("Replacement output exceeds maximum allowed size.")
                 return {"output": replaced, "matches": []}
@@ -108,17 +114,28 @@ class TextService:
 
         matches = []
         truncated = False
-        for match in regex.finditer(text):
-            if len(matches) >= MAX_REGEX_MATCHES:
-                truncated = True
-                break
-            matches.append({
-                "text": match.group(0),
-                "start": match.start(),
-                "end": match.end(),
-                "groups": list(match.groups()),
-                "groupdict": match.groupdict(),
-            })
+        if global_match:
+            for match in regex.finditer(text):
+                if len(matches) >= MAX_REGEX_MATCHES:
+                    truncated = True
+                    break
+                matches.append({
+                    "text": match.group(0),
+                    "start": match.start(),
+                    "end": match.end(),
+                    "groups": list(match.groups()),
+                    "groupdict": match.groupdict(),
+                })
+        else:
+            match = regex.search(text)
+            if match is not None:
+                matches.append({
+                    "text": match.group(0),
+                    "start": match.start(),
+                    "end": match.end(),
+                    "groups": list(match.groups()),
+                    "groupdict": match.groupdict(),
+                })
 
         if not matches:
             output_str = "No matches found."

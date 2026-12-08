@@ -47,6 +47,14 @@ def test_regex_matching_and_replace():
     res_replace = TextService.test_regex(text, r"(brown|lazy)", "color", "i", "replace")
     assert res_replace["output"] == "The quick color fox jumps over the color dog"
 
+    # Non-global (g flag disabled)
+    res_single_match = TextService.test_regex(text, r"(quick|lazy) (\w+)", "", "i", "test", global_match=False)
+    assert len(res_single_match["matches"]) == 1
+    assert res_single_match["matches"][0]["text"] == "quick brown"
+
+    res_single_replace = TextService.test_regex(text, r"(brown|lazy)", "color", "i", "replace", global_match=False)
+    assert res_single_replace["output"] == "The quick color fox jumps over the lazy dog"
+
 def test_regex_invalid():
     with pytest.raises(ValueError) as exc:
         TextService.test_regex("text", r"[unclosed-class", "", "", "test")

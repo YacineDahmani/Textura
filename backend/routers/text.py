@@ -24,14 +24,22 @@ def regex_endpoint(request: Request, payload: TransformRequest):
     replace_pattern = options.get("replacePattern", "")
     flags = options.get("flags", "")
     mode = options.get("mode", "test")
+    global_match = options.get("global", True)
 
-    if not isinstance(pattern, str) or not isinstance(replace_pattern, str) or not isinstance(flags, str):
+    if (
+        not isinstance(pattern, str)
+        or not isinstance(replace_pattern, str)
+        or not isinstance(flags, str)
+        or not isinstance(global_match, bool)
+    ):
         raise HTTPException(status_code=400, detail="Invalid regex option types.")
     if mode not in ("test", "replace"):
         raise HTTPException(status_code=400, detail="Invalid regex mode. Expected 'test' or 'replace'.")
 
     try:
-        res = TextService.test_regex(input_str, pattern, replace_pattern, flags, mode)
+        res = TextService.test_regex(
+            input_str, pattern, replace_pattern, flags, mode, global_match=global_match
+        )
         return {
             "output": res["output"],
             "meta": {
