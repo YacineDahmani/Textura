@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 
+const SESSION_STORAGE_KEY = 'textura-session-v1';
+
 const initialToolsState = {
   'case-converter': {
     input: '',
     output: '',
-    options: { activeCase: '' },
+    options: { activeCase: 'uppercase' },
     history: [],
   },
   'text-cleaner': {
@@ -35,28 +37,28 @@ const initialToolsState = {
     input: '',
     output: '',
     options: {
-      formatType: 'pretty-2', // 'pretty-2', 'pretty-4', 'minify'
+      formatType: 'pretty-2',
       sortKeys: false,
     },
     history: [],
   },
   'diff-viewer': {
-    input: '', // Represents Text A
-    inputB: '', // Represents Text B
+    input: '',
+    inputB: '',
     output: '',
     options: {
-      diffType: 'line', // 'line', 'word', 'char'
+      diffType: 'line',
     },
     history: [],
   },
   'regex-tester': {
-    input: '', // Represents test text
+    input: '',
     pattern: '',
     replacePattern: '',
     flags: { g: true, i: true, m: false },
     output: '',
     options: {
-      mode: 'test', // 'test', 'replace'
+      mode: 'test',
     },
     history: [],
   },
@@ -64,7 +66,7 @@ const initialToolsState = {
     input: '',
     output: '',
     options: {
-      mode: 'encode', // 'encode', 'decode'
+      mode: 'encode',
       urlSafe: false,
     },
     history: [],
@@ -73,14 +75,14 @@ const initialToolsState = {
     input: '',
     output: '',
     options: {
-      mode: 'encode', // 'encode', 'decode'
+      mode: 'encode',
       fullUrl: false,
     },
     history: [],
   },
   'hash-generator': {
     input: '',
-    output: '', // JSON-encoded string or object of hashes
+    output: '',
     options: {},
     history: [],
   },
@@ -88,7 +90,7 @@ const initialToolsState = {
     input: '',
     output: '',
     options: {
-      mode: 'html', // 'html', 'css', 'js'
+      mode: 'html',
       stripComments: true,
       collapseWhitespace: true,
       minifyEmbedded: true,
@@ -98,21 +100,19 @@ const initialToolsState = {
     history: [],
   },
   'markdown-tool': {
-    input: '# Welcome to Textura Markdown\n\nTextura is a **premium** text workbench. Here is a quick demonstration of Markdown rendering:\n\n### Core Features\n1. Dynamic live HTML preview\n2. Clean, syntax-aware code blocks\n3. Consistent typographic visual styling\n\nHere is a simple table:\n\n| Tool Family | Purpose | Status |\n| :--- | :--- | :--- |\n| **Text** | Case, Cleaning | Live |\n| **Format** | XML, JSON, YAML | Live |\n| **Encode** | Base64, Hashes | Live |\n\nEnjoy using the **best** text workbench!\n\n```javascript\nconst hello = "Welcome to Textura!";\nconsole.log(hello);\n```',
+    input: `# Release Notes\n\n## Summary\n1. Fixed fenced code blocks containing \`*asterisks*\` and \`_underscores_\`.\n2. Added ordered list rendering.\n\n| Module | Status |\n| :--- | :--- |\n| Parser | Ready |\n| Export | Ready |\n\n\`\`\`js\nconst total = count * 2;\nconsole.log(total);\n\`\`\``,
     output: '',
     options: {
-      mode: 'preview', // 'preview' | 'html'
-      cleanHeaders: true,
-      normalizeSpacing: true,
+      mode: 'preview',
     },
     history: [],
   },
   'xml-yaml-formatter': {
-    input: '<note>\n  <to>Tove</to>\n  <from>Jani</from>\n  <heading>Reminder</heading>\n  <body>Don\'t forget me this weekend!</body>\n</note>',
+    input: `<service name="api-gateway">\n  <timeout unit="ms">5000</timeout>\n  <retries>3</retries>\n</service>`,
     output: '',
     options: {
-      mode: 'xml', // 'xml' | 'yaml'
-      formatType: 'pretty-2', // 'pretty-2' | 'pretty-4' | 'minify'
+      mode: 'xml',
+      formatType: 'pretty-2',
     },
     history: [],
   },
@@ -133,19 +133,115 @@ const initialToolsState = {
   },
 };
 
+function loadPersistedSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return { activeTool: 'case-converter', tools: initialToolsState };
+    const parsed = JSON.parse(raw);
+    const mergedTools = { ...initialToolsState };
+    if (parsed.tools && typeof parsed.tools === 'object') {
+      for (const toolId of Object.keys(initialToolsState)) {
+        if (toolId === 'password-generator') continue;
+        const saved = parsed.tools[toolId];
+        if (!saved || typeof saved !== 'object') continue;
+        mergedTools[toolId] = {
+          ...initialToolsState[toolId],
+          input: typeof saved.input === 'string' ? saved.input : initialToolsState[toolId].input,
+          inputB: initialToolsState[toolId].inputB !== undefined && typeof saved.inputB === 'string'
+            ? saved.inputB
+            : initialToolsState[toolId].inputB,
+          pattern: initialToolsState[toolId].pattern !== undefined && typeof saved.pattern === 'string'
+            ? saved.pattern
+            : initialToolsState[toolId].pattern,
+          replacePattern: initialToolsState[toolId].replacePattern !== undefined && typeof saved.replacePattern === 'string'
+            ? saved.replacePattern
+            : initialToolsState[toolId].replacePattern,
+          flags: initialToolsState[toolId].flags && saved.flags
+            ? { ...initialToolsState[toolId].flags, ...saved.flags }
+            : initialToolsState[toolId].flags,
+          options: saved.options
+            ? { ...initialToolsState[toolId].options, ...saved.options }
+            : initialToolsState[toolId].options,
+          history: Array.isArray(saved.history) ? saved.history.slice(0, 10) : [],
+        };
+      }
+    }
+    const activeTool = parsed.activeTool && initialToolsState[parsed.activeTool]
+      ? parsed.activeTool
+      : 'case-converter';
+    return { activeTool, tools: mergedTools };
+  } catch {
+    return { activeTool: 'case-converter', tools: initialToolsState };
+  }
+}
+
+let persistTimer = null;
+function scheduleSessionPersist(state) {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try {
+      const serializableTools = {};
+      for (const [toolId, data] of Object.entries(state.tools)) {
+        if (toolId === 'password-generator') continue;
+        // Cap persisted draft size per tool to stay well under sessionStorage quota
+        serializableTools[toolId] = {
+          input: data.input.length <= 100_000 ? data.input : '',
+          inputB: typeof data.inputB === 'string' && data.inputB.length <= 100_000 ? data.inputB : undefined,
+          pattern: data.pattern,
+          replacePattern: data.replacePattern,
+          flags: data.flags,
+          options: data.options,
+          history: (data.history || []).filter((item) => item.length <= 20_000).slice(0, 10),
+        };
+      }
+      sessionStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({ activeTool: state.activeTool, tools: serializableTools })
+      );
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }, 400);
+}
+
+const initialSession = loadPersistedSession();
+
 export const useToolStore = create((set, get) => ({
-  activeTool: 'case-converter',
+  activeTool: initialSession.activeTool,
   backendOnline: true,
-  setBackendOnline: (online) => set({ backendOnline: online }),
+  remoteStatus: 'idle', // 'idle' | 'loading' | 'error'
+  transformNonce: 0,
+  suppressNextHistoryRecord: false,
+  toast: null,
   sidebarExpanded: false,
   mobileSidebarOpen: false,
   shortcutsModalOpen: false,
   commandPaletteOpen: false,
   historyDrawerOpen: false,
   theme: localStorage.getItem('textura-theme') || 'dark',
-  tools: initialToolsState,
+  tools: initialSession.tools,
 
-  setActiveTool: (toolId) => set({ activeTool: toolId }),
+  setBackendOnline: (online) => set({ backendOnline: online }),
+  setRemoteStatus: (remoteStatus) => set({ remoteStatus }),
+  triggerTransform: () => set((state) => ({ transformNonce: state.transformNonce + 1 })),
+  setSuppressNextHistoryRecord: (suppress) => set({ suppressNextHistoryRecord: suppress }),
+
+  showToast: ({ message, actionLabel = null, onAction = null, variant = 'info' }) =>
+    set({
+      toast: {
+        id: Date.now(),
+        message,
+        actionLabel,
+        onAction,
+        variant,
+      },
+    }),
+  dismissToast: () => set({ toast: null }),
+
+  setActiveTool: (toolId) => {
+    set({ activeTool: toolId, remoteStatus: 'idle' });
+    scheduleSessionPersist(get());
+  },
 
   setSidebarExpanded: (expanded) => set({ sidebarExpanded: expanded }),
   toggleSidebarExpanded: () => set((state) => ({ sidebarExpanded: !state.sidebarExpanded })),
@@ -170,58 +266,74 @@ export const useToolStore = create((set, get) => ({
     set({ theme: nextTheme });
   },
 
-  updateToolInput: (toolId, value) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        input: value,
-      },
-    },
-  })),
-
-  updateToolInputB: (toolId, value) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        inputB: value,
-      },
-    },
-  })),
-
-  updateToolPattern: (toolId, value) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        pattern: value,
-      },
-    },
-  })),
-
-  updateToolReplacePattern: (toolId, value) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        replacePattern: value,
-      },
-    },
-  })),
-
-  toggleToolFlag: (toolId, flag) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        flags: {
-          ...state.tools[toolId].flags,
-          [flag]: !state.tools[toolId].flags[flag],
+  updateToolInput: (toolId, value, { fromHistory = false } = {}) => {
+    set((state) => ({
+      suppressNextHistoryRecord: fromHistory,
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          input: value,
         },
       },
-    },
-  })),
+    }));
+    scheduleSessionPersist(get());
+  },
+
+  updateToolInputB: (toolId, value) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          inputB: value,
+        },
+      },
+    }));
+    scheduleSessionPersist(get());
+  },
+
+  updateToolPattern: (toolId, value) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          pattern: value,
+        },
+      },
+    }));
+    scheduleSessionPersist(get());
+  },
+
+  updateToolReplacePattern: (toolId, value) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          replacePattern: value,
+        },
+      },
+    }));
+    scheduleSessionPersist(get());
+  },
+
+  toggleToolFlag: (toolId, flag) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          flags: {
+            ...state.tools[toolId].flags,
+            [flag]: !state.tools[toolId].flags[flag],
+          },
+        },
+      },
+    }));
+    scheduleSessionPersist(get());
+  },
 
   updateToolOutput: (toolId, value) => set((state) => {
     if (state.tools[toolId]?.output === value) return {};
@@ -236,35 +348,57 @@ export const useToolStore = create((set, get) => ({
     };
   }),
 
-  setToolOption: (toolId, optionKey, optionValue) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        options: {
-          ...state.tools[toolId].options,
-          [optionKey]: optionValue,
+  setToolOption: (toolId, optionKey, optionValue) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          options: {
+            ...state.tools[toolId].options,
+            [optionKey]: optionValue,
+          },
         },
       },
-    },
-  })),
+    }));
+    scheduleSessionPersist(get());
+  },
 
-  toggleToolOption: (toolId, optionKey) => set((state) => ({
-    tools: {
-      ...state.tools,
-      [toolId]: {
-        ...state.tools[toolId],
-        options: {
-          ...state.tools[toolId].options,
-          [optionKey]: !state.tools[toolId].options[optionKey],
+  toggleToolOption: (toolId, optionKey) => {
+    set((state) => ({
+      tools: {
+        ...state.tools,
+        [toolId]: {
+          ...state.tools[toolId],
+          options: {
+            ...state.tools[toolId].options,
+            [optionKey]: !state.tools[toolId].options[optionKey],
+          },
         },
       },
-    },
-  })),
+    }));
+    scheduleSessionPersist(get());
+  },
 
-  clearToolInput: (toolId) => set((state) => {
+  clearToolInput: (toolId) => {
+    const current = get().tools[toolId];
     const defaultState = initialToolsState[toolId];
-    return {
+    const hasContent = Boolean(
+      current?.input ||
+      current?.inputB ||
+      current?.pattern ||
+      current?.replacePattern ||
+      current?.output
+    );
+    const snapshot = {
+      input: current?.input || '',
+      inputB: current?.inputB,
+      pattern: current?.pattern,
+      replacePattern: current?.replacePattern,
+      output: current?.output || '',
+    };
+
+    set((state) => ({
       tools: {
         ...state.tools,
         [toolId]: {
@@ -276,13 +410,33 @@ export const useToolStore = create((set, get) => ({
           output: '',
         },
       },
-    };
-  }),
+    }));
+    scheduleSessionPersist(get());
 
-  swapToolInputOutput: (toolId) => set((state) => {
-    const current = state.tools[toolId];
-    if (current.output === undefined || current.output === null) return {};
-    return {
+    if (hasContent && toolId !== 'password-generator') {
+      get().showToast({
+        message: 'Workspace cleared.',
+        actionLabel: 'Undo',
+        onAction: () => {
+          set((state) => ({
+            tools: {
+              ...state.tools,
+              [toolId]: {
+                ...state.tools[toolId],
+                ...snapshot,
+              },
+            },
+          }));
+          scheduleSessionPersist(get());
+        },
+      });
+    }
+  },
+
+  swapToolInputOutput: (toolId) => {
+    const current = get().tools[toolId];
+    if (!current || !current.output) return;
+    set((state) => ({
       tools: {
         ...state.tools,
         [toolId]: {
@@ -291,17 +445,17 @@ export const useToolStore = create((set, get) => ({
           output: String(current.input || ''),
         },
       },
-    };
-  }),
+    }));
+    scheduleSessionPersist(get());
+  },
 
-  addHistoryEntry: (toolId, text) => set((state) => {
-    if (toolId === 'password-generator') return {};
-    if (!text || text.trim() === '') return {};
-    const history = state.tools[toolId].history || [];
-    // Avoid adjacent duplicates
-    if (history[0] === text) return {};
-    const newHistory = [text, ...history.filter(t => t !== text)].slice(0, 10);
-    return {
+  addHistoryEntry: (toolId, text) => {
+    if (toolId === 'password-generator') return;
+    if (!text || text.trim() === '') return;
+    const history = get().tools[toolId].history || [];
+    if (history[0] === text) return;
+    const newHistory = [text, ...history.filter((t) => t !== text)].slice(0, 10);
+    set((state) => ({
       tools: {
         ...state.tools,
         [toolId]: {
@@ -309,6 +463,7 @@ export const useToolStore = create((set, get) => ({
           history: newHistory,
         },
       },
-    };
-  }),
+    }));
+    scheduleSessionPersist(get());
+  },
 }));

@@ -26,10 +26,6 @@ async function postRequest(endpoint, payload) {
 }
 
 export const api = {
-  // Case converter / cleaner remote route if needed (though usually local)
-  transformText: (text, options) => postRequest('/text/transform', { input: text, options }),
-  
-  // Health check
   checkHealth: async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/health`);
@@ -39,28 +35,24 @@ export const api = {
     }
   },
 
-  // Base64 tools
   base64: (text, mode, urlSafe) => postRequest('/encode/base64', { input: text, options: { mode, urlSafe } }),
 
-  // URL encoder
   urlEncode: (text, mode, fullUrl) => postRequest('/encode/url', { input: text, options: { mode, fullUrl } }),
 
-  // Hash Generator
   generateHashes: (text) => postRequest('/hash/generate', { input: text, options: {} }),
 
-  // Regex Tester
-  testRegex: (text, pattern, replacePattern, flags, mode) => 
-    postRequest('/text/regex', { 
-      input: text, 
-      options: { 
-        pattern, 
-        replacePattern: replacePattern || '', 
-        flags: Object.keys(flags).filter(k => flags[k]).join(''),
-        mode // 'test' or 'replace'
-      } 
+  testRegex: (text, pattern, replacePattern, flags, mode) =>
+    postRequest('/text/regex', {
+      input: text,
+      options: {
+        pattern,
+        replacePattern: replacePattern || '',
+        flags: Object.keys(flags).filter((k) => flags[k]).join(''),
+        global: Boolean(flags.g),
+        mode,
+      },
     }),
 
-  // File parser
   parseFile: async (file) => {
     const formData = new FormData();
     formData.append('file', file);
