@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { TOOL_BY_ID } from '../lib/toolsRegistry';
 
 const SESSION_STORAGE_KEY = 'textura-session-v1';
+const EPHEMERAL_TOOLS = new Set(['password-generator', 'jwt-inspector', 'id-generator']);
 
 const initialToolsState = {
   'case-converter': {
@@ -131,6 +133,50 @@ const initialToolsState = {
     },
     history: [],
   },
+  'format-converter': {
+    input: '',
+    output: '',
+    options: {
+      fromFormat: 'json',
+      toFormat: 'yaml',
+      indent: 2,
+      csvDelimiter: ',',
+    },
+    history: [],
+  },
+  'timestamp-cron': {
+    input: '',
+    output: '',
+    options: {
+      mode: 'timestamp',
+      unit: 'auto',
+    },
+    history: [],
+  },
+  'jwt-inspector': {
+    input: '',
+    output: '',
+    options: {
+      outputScope: 'payload',
+    },
+    history: [],
+  },
+  'id-generator': {
+    input: '',
+    output: '',
+    options: {
+      type: 'uuid-v4',
+      quantity: 10,
+      uppercase: false,
+      noHyphens: false,
+      lowercase: false,
+      nanoLength: 21,
+      nanoPreset: 'urlSafe',
+      customAlphabet: '',
+      outputFormat: 'lines',
+    },
+    history: [],
+  },
 };
 
 function loadPersistedSession() {
@@ -141,7 +187,7 @@ function loadPersistedSession() {
     const mergedTools = { ...initialToolsState };
     if (parsed.tools && typeof parsed.tools === 'object') {
       for (const toolId of Object.keys(initialToolsState)) {
-        if (toolId === 'password-generator') continue;
+        if (EPHEMERAL_TOOLS.has(toolId)) continue;
         const saved = parsed.tools[toolId];
         if (!saved || typeof saved !== 'object') continue;
         mergedTools[toolId] = {
@@ -182,7 +228,7 @@ function scheduleSessionPersist(state) {
     try {
       const serializableTools = {};
       for (const [toolId, data] of Object.entries(state.tools)) {
-        if (toolId === 'password-generator') continue;
+        if (EPHEMERAL_TOOLS.has(toolId)) continue;
         // Cap persisted draft size per tool to stay well under sessionStorage quota
         serializableTools[toolId] = {
           input: data.input.length <= 100_000 ? data.input : '',
@@ -413,7 +459,7 @@ export const useToolStore = create((set, get) => ({
     }));
     scheduleSessionPersist(get());
 
-    if (hasContent && toolId !== 'password-generator') {
+    if (hasContent && !EPHEMERAL_TOOLS.has(toolId)) {
       get().showToast({
         message: 'Workspace cleared.',
         actionLabel: 'Undo',
@@ -449,8 +495,52 @@ export const useToolStore = create((set, get) => ({
     scheduleSessionPersist(get());
   },
 
+  sendOutputToTool: (targetToolId, text, { slot = 'input' } = {}) => {
+    const state = get();
+    const target = state.tools[targetToolId];
+    if (!target || typeof text !== 'string' || text.trim() === '') return;
+
+    const sourceToolId = state.activeTool;
+    const field = slot === 'inputB' && target.inputB !== undefined ? 'inputB' : 'input';
+    const previousValue = target[field] || '';
+
+    set((current) => ({
+      activeTool: targetToolId,
+      remoteStatus: 'idle',
+      tools: {
+        ...current.tools,
+        [targetToolId]: {
+          ...current.tools[targetToolId],
+          [field]: text,
+        },
+      },
+    }));
+    scheduleSessionPersist(get());
+
+    const targetName = TOOL_BY_ID[targetToolId]?.name || targetToolId;
+    const slotSuffix = field === 'inputB' ? ' (Text B)' : targetToolId === 'diff-viewer' ? ' (Text A)' : '';
+    get().showToast({
+      message: `Sent output to ${targetName}${slotSuffix}.`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        set((current) => ({
+          activeTool: sourceToolId,
+          remoteStatus: 'idle',
+          tools: {
+            ...current.tools,
+            [targetToolId]: {
+              ...current.tools[targetToolId],
+              [field]: previousValue,
+            },
+          },
+        }));
+        scheduleSessionPersist(get());
+      },
+    });
+  },
+
   addHistoryEntry: (toolId, text) => {
-    if (toolId === 'password-generator') return;
+    if (EPHEMERAL_TOOLS.has(toolId)) return;
     if (!text || text.trim() === '') return;
     const history = get().tools[toolId].history || [];
     if (history[0] === text) return;

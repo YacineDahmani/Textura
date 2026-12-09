@@ -5,6 +5,7 @@ import { minifyHTML, minifyCSS, minifyJS } from '../lib/minifier';
 import { convertToTraditional, convertToSimplified } from '../lib/chineseConverter';
 import { analyzePasswordStrength } from '../lib/passwordStrength';
 import { computeTextMetrics } from '../lib/textMetrics';
+import { convertFormat } from '../lib/formatConverter';
 
 function toTitleCase(str) {
   return str.toLowerCase().split(' ').map((s) => s.charAt(0).toUpperCase() + s.substring(1)).join(' ');
@@ -416,6 +417,7 @@ const LOCAL_TOOLS = new Set([
   'markdown-tool',
   'xml-yaml-formatter',
   'password-generator',
+  'format-converter',
 ]);
 
 export function useTransform() {
@@ -597,6 +599,19 @@ Requirements Checklist:
 [${analysis.isLongEnough ? 'x' : ' '}] Length is >= 12 characters (${input.length} chars)
 [${!analysis.hasRepetitive ? 'x' : ' '}] No continuous repeating patterns (e.g. 'aaa', '123')`;
             }
+            break;
+          }
+
+          case 'format-converter': {
+            result = convertFormat(
+              input,
+              options.fromFormat || 'json',
+              options.toFormat || 'yaml',
+              {
+                indent: options.indent || 2,
+                csvDelimiter: options.csvDelimiter || ',',
+              }
+            );
             break;
           }
 

@@ -12,6 +12,21 @@ const DIRECT_EXPORT_CONFIG = {
     if (mode === 'yaml') return { filename: 'formatted.yaml', ext: 'yaml', mime: 'text/yaml' };
     return { filename: 'formatted.xml', ext: 'xml', mime: 'application/xml' };
   },
+  'format-converter': (mode) => {
+    const config = {
+      json: { filename: 'converted.json', ext: 'json', mime: 'application/json' },
+      yaml: { filename: 'converted.yaml', ext: 'yaml', mime: 'text/yaml' },
+      toml: { filename: 'converted.toml', ext: 'toml', mime: 'application/toml' },
+      csv: { filename: 'converted.csv', ext: 'csv', mime: 'text/csv' },
+    };
+    return config[mode] || config.json;
+  },
+  'jwt-inspector': () => ({ filename: 'jwt-decoded.json', ext: 'json', mime: 'application/json' }),
+  'id-generator': (mode) => {
+    if (mode === 'json') return { filename: 'ids.json', ext: 'json', mime: 'application/json' };
+    if (mode === 'csv') return { filename: 'ids.csv', ext: 'csv', mime: 'text/csv' };
+    return { filename: 'ids.txt', ext: 'txt', mime: 'text/plain' };
+  },
 };
 
 export function ExportButton({ text, toolId, mode = '', className = '' }) {

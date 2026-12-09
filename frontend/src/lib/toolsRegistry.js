@@ -12,6 +12,10 @@ import {
   FileText,
   Database,
   Lock,
+  ShieldCheck,
+  Clock,
+  ArrowLeftRight,
+  Hash,
 } from 'lucide-react';
 
 export const TOOLS = [
@@ -27,7 +31,11 @@ export const TOOLS = [
   { id: 'minifier', name: 'Code Minifier', desc: 'Minify HTML, CSS, and JavaScript code blocks', group: 'Format', icon: Minimize2 },
   { id: 'markdown-tool', name: 'Markdown Preview', desc: 'Format and render Markdown to HTML preview', group: 'Format', icon: FileText },
   { id: 'xml-yaml-formatter', name: 'XML/YAML Format', desc: 'Format and minify XML and YAML blocks', group: 'Format', icon: Database },
+  { id: 'format-converter', name: 'Format Converter', desc: 'Convert between JSON, YAML, TOML, and CSV', group: 'Format', icon: ArrowLeftRight },
+  { id: 'timestamp-cron', name: 'Timestamp & Cron', desc: 'Convert Unix/ISO dates and break down cron schedules', group: 'Format', icon: Clock },
   { id: 'password-generator', name: 'Password Gen', desc: 'Generate passwords and evaluate entropy strength', group: 'Encode', icon: Lock },
+  { id: 'jwt-inspector', name: 'JWT Inspector', desc: 'Decode JWT header, payload, and expiry locally', group: 'Encode', icon: ShieldCheck },
+  { id: 'id-generator', name: 'ID Generator', desc: 'Batch generate UUID v4/v7, ULID, and NanoID', group: 'Encode', icon: Hash },
 ];
 
 export const TOOL_BY_ID = Object.fromEntries(TOOLS.map((tool) => [tool.id, tool]));
