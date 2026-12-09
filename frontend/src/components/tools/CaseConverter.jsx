@@ -6,6 +6,7 @@ import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 const caseOptions = [
   { id: 'uppercase', label: 'UPPERCASE' },
@@ -112,6 +113,7 @@ export default function CaseConverter() {
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
           <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Output</span>
           <div className="flex items-center gap-1.5">
+            <SendOutputButton text={toolData?.output || ''} currentToolId="case-converter" />
             <ExportButton text={toolData?.output || ''} toolId="case-converter" />
             <CopyButton text={toolData?.output || ''} />
           </div>

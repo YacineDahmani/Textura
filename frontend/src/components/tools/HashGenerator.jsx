@@ -8,6 +8,7 @@ import { TextArea } from '../ui/TextArea';
 import { CopyButton } from '../ui/CopyButton';
 import { Badge } from '../ui/Badge';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 export default function HashGenerator() {
   useTransform();
@@ -92,9 +93,9 @@ export default function HashGenerator() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <SendOutputButton text={toolData?.output || ''} currentToolId="hash-generator" />
             <ExportButton text={toolData?.output || ''} toolId="hash-generator" />
-            <span className="text-[9px] font-mono text-text-faint select-none">Generated Simultaneously</span>
           </div>
         </div>
         

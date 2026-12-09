@@ -8,6 +8,7 @@ import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 export default function Base64Tool() {
   useTransform();
@@ -104,6 +105,7 @@ export default function Base64Tool() {
             )}
           </div>
           <div className="flex items-center gap-1.5">
+            <SendOutputButton text={toolData?.output || ''} currentToolId="base64" />
             <ExportButton text={toolData?.output || ''} toolId="base64" />
             <CopyButton text={toolData?.output || ''} />
           </div>

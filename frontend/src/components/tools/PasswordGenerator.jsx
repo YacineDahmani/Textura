@@ -5,6 +5,7 @@ import { analyzePasswordStrength } from '../../lib/passwordStrength';
 import { WorkspaceLayout } from '../layout/WorkspaceLayout';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 import { RefreshCw, Key, Check, Info, Upload, Eye, EyeOff, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function PasswordGenerator() {
@@ -706,6 +707,7 @@ export default function PasswordGenerator() {
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
           <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase font-mono">Strength Checker Diagnostics</span>
           <div className="flex items-center gap-1.5">
+            <SendOutputButton text={passwordInput} currentToolId="password-generator" />
             <ExportButton text={toolData?.output || ''} toolId="password-generator" />
             <CopyButton text={passwordInput} label="Copy Password" />
           </div>

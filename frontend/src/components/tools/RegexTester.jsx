@@ -8,6 +8,7 @@ import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 export default function RegexTester() {
   // Execute transformation orchestration hook
@@ -170,6 +171,7 @@ export default function RegexTester() {
               )}
             </div>
             <div className="flex items-center gap-1.5">
+              <SendOutputButton text={toolData?.output || ''} currentToolId="regex-tester" />
               <ExportButton text={toolData?.output || ''} toolId="regex-tester" />
               <CopyButton text={toolData?.output || ''} />
             </div>

@@ -6,6 +6,7 @@ import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 export default function Minifier() {
   // Execute transformation orchestration hook
@@ -154,6 +155,7 @@ export default function Minifier() {
             Minified Output
           </span>
           <div className="flex items-center gap-1.5">
+            <SendOutputButton text={toolData?.output || ''} currentToolId="minifier" />
             <ExportButton text={toolData?.output || ''} toolId="minifier" mode={mode} />
             <CopyButton text={toolData?.output || ''} />
           </div>

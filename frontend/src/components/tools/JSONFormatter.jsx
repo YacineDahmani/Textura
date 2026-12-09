@@ -6,6 +6,7 @@ import { TextArea } from '../ui/TextArea';
 import { ActionButton } from '../ui/ActionButton';
 import { CopyButton } from '../ui/CopyButton';
 import { ExportButton } from '../ui/ExportButton';
+import { SendOutputButton } from '../ui/SendOutputButton';
 
 export default function JSONFormatter() {
   // Execute transformation orchestration hook
@@ -100,6 +101,7 @@ export default function JSONFormatter() {
         <div className="h-8 border-b border-outline-variant/30 flex items-center px-4 justify-between bg-surface-container-lowest/30 select-none">
           <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Output</span>
           <div className="flex items-center gap-1.5">
+            <SendOutputButton text={validationError ? '' : toolData?.output || ''} currentToolId="json-formatter" />
             <ExportButton text={validationError ? '' : toolData?.output || ''} toolId="json-formatter" />
             <CopyButton text={validationError ? '' : toolData?.output || ''} />
           </div>
