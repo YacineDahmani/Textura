@@ -24,6 +24,10 @@ import Minifier from './components/tools/Minifier';
 import MarkdownTool from './components/tools/MarkdownTool';
 import XmlYamlFormatter from './components/tools/XmlYamlFormatter';
 import PasswordGenerator from './components/tools/PasswordGenerator';
+import FormatConverter from './components/tools/FormatConverter';
+import TimestampCronTool from './components/tools/TimestampCronTool';
+import JwtInspector from './components/tools/JwtInspector';
+import IdGenerator from './components/tools/IdGenerator';
 
 export default function App() {
   const theme = useToolStore((state) => state.theme);
@@ -61,7 +65,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (activeTool === 'password-generator') return;
+    if (activeTool === 'password-generator' || activeTool === 'jwt-inspector' || activeTool === 'id-generator') return;
     if (suppressNextHistoryRecord) {
       setSuppressNextHistoryRecord(false);
       return;
@@ -159,6 +163,10 @@ export default function App() {
       case 'markdown-tool': return <MarkdownTool />;
       case 'xml-yaml-formatter': return <XmlYamlFormatter />;
       case 'password-generator': return <PasswordGenerator />;
+      case 'format-converter': return <FormatConverter />;
+      case 'timestamp-cron': return <TimestampCronTool />;
+      case 'jwt-inspector': return <JwtInspector />;
+      case 'id-generator': return <IdGenerator />;
       default: return <CaseConverter />;
     }
   };
